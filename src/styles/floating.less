@@ -1,0 +1,55 @@
+/* 左下角悬浮操作组：纵向排列，减少对正文的横向遮挡
+   （右下角留给 RenderMarkdown 的回到顶部按钮）
+   定位基准是 .markdown-editor-app（position: relative），
+   组件被嵌入任意容器时也只吸附在编辑器内，不会逃到视口 */
+.md-floating-actions {
+  position: absolute;
+  left: 20px;
+  bottom: 24px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+/* 悬浮图标按钮：颜色取自主题变量，深浅切换时同步生效 */
+.md-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  /* 描边跟面板 data-theme 走（浅 #d0d7de / 深 #3a3f4b），
+     而不是宿主窗口的边框色，避免「浅色按钮 + 深色边框」的错配 */
+  border: 1px solid var(--remons-md-editor-color-border-light);
+  border-radius: 50%;
+  background: var(--remons-md-editor-bg-hover);
+  color: var(--remons-md-editor-color-text);
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+  transition: background-color 0.2s ease-in-out;
+}
+
+.md-action svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.md-action:hover {
+  background: var(--remons-md-editor-bg-active);
+  color: var(--remons-md-editor-color-text-hover);
+}
+
+/* 沉浸式开启时保持高亮，便于识别当前状态 */
+.md-action[aria-pressed='true'] {
+  background: var(--remons-md-editor-bg-active);
+}
+
+.md-action:focus-visible {
+  outline: 1px solid var(--remons-md-editor-color-focus);
+  outline-offset: 2px;
+}

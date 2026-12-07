@@ -6,12 +6,16 @@ import Preview from './components/Preview'
 import SplitPanels from './components/Panel/SplitPanels'
 import Toolbar from './components/Toolbar'
 import EditDialog from './components/Dialog/EditDialog'
+import FloatingActions from './components/FloatingActions'
+import type { EditorMode } from './components/FloatingActions'
+import RenderMarkdown, { ThemeProvider, useTheme } from 'remons-render-markdown'
+import type { ThemeMode } from 'remons-render-markdown'
 import componentRegistry from './registry/componentRegistry'
 import { updateContainerProps, insertContainer } from './utils/writeContainer'
 import { refreshContainers } from './components/Editor/containerWidget'
 import { buildOpenTag, parseWrapAttributes as parseWrapAttributesFromText, TAG_BASE_KEY, type WrapInfo } from './utils/wrapTag'
 import type { ContainerBlock, ContainerProps } from './utils/parseContainer'
-import type { ToolbarButtonConfig, ImageUploadConfig, ComponentSchema, NotifyFn } from './types'
+import type { ToolbarButtonConfig, ImageUploadConfig, ComponentSchema, NotifyFn, FloatingActionsConfig } from './types'
 import type { PreviewOptions } from './components/Preview'
 import { ReadOutlined } from '@ant-design/icons'
 import type { EditorView } from '@codemirror/view'
@@ -29,8 +33,38 @@ export interface MarkdownEditorProps {
   value?: string
   /** 内容变化回调 */
   onChange?: (value: string) => void
-  /** 是否显示预览面板 */
+  /**
+   * 是否显示右侧实时预览面板（受控）。
+   * 传入后显隐完全由宿主决定；不传则用内部状态，初始值取自 defaultShowPreview。
+   */
   showPreview?: boolean
+  /** 非受控场景下预览面板的初始显隐，默认 true */
+  defaultShowPreview?: boolean
+  /** 预览面板显隐变化（点击左下角沉浸式按钮时触发），受控用法据此回写状态 */
+  onShowPreviewChange?: (showPreview: boolean) => void
+  /**
+   * 主题模式（受控）：'light' | 'dark' | 'system'。
+   * 不传则由组件内部维护（ThemeProvider，持久化到 localStorage['app-theme-mode']）；
+   * 'system' 走 prefers-color-scheme，需要跟随宿主（如 VSCode 主题）时请由宿主解析成 light / dark 再传入。
+   */
+  themeMode?: ThemeMode
+  /** 主题模式变化（点击左下角主题按钮时触发） */
+  onThemeModeChange?: (mode: ThemeMode) => void
+  /**
+   * 左下角悬浮操作组配置：true 等价于 { theme: true, immersive: true, mode: true }。
+   * 缺省不渲染，避免存量宿主凭空多出 UI。
+   */
+  floatingActions?: boolean | FloatingActionsConfig
+  /**
+   * 视图模式（受控）：'edit' 可视化编辑 / 'preview' 只读预览。
+   * 'preview' 下不挂载 CodeMirror 与工具栏，仅渲染 Markdown；
+   * 注意切换模式会卸载编辑器实例，撤销历史与光标会重置。
+   */
+  mode?: EditorMode
+  /** 非受控场景下的初始视图模式，默认 'edit' */
+  defaultMode?: EditorMode
+  /** 视图模式变化（点击左下角编辑/预览按钮时触发） */
+  onModeChange?: (mode: EditorMode) => void
   /** 是否支持全屏 */
   fullscreen?: boolean
   /** Preview 渲染配置 */
@@ -62,7 +96,15 @@ const MarkdownEditorInner = (
     defaultValue = '',
     value,
     onChange,
-    showPreview = true,
+    showPreview,
+    defaultShowPreview = true,
+    onShowPreviewChange,
+    themeMode,
+    onThemeModeChange,
+    floatingActions,
+    mode,
+    defaultMode = 'edit',
+    onModeChange,
     fullscreen: fullscreenProp = true,
     previewOptions,
     uploadConfig,
@@ -79,6 +121,80 @@ const MarkdownEditorInner = (
   const [previewEl, setPreviewEl] = useState<HTMLDivElement | null>(null)
   const { fullscreen, toggleFullscreen } = useFullscreen()
   useScrollSync(scrollDOM, previewEl, '.markdown > .markdown-html')
+
+  // ===== 预览面板显隐：受控优先，未传则由内部维护 =====
+  const previewControlled = showPreview !== undefined
+  const [previewInternal, setPreviewInternal] = useState(defaultShowPreview)
+  const previewVisible = previewControlled ? (showPreview as boolean) : previewInternal
+
+  const handleToggleImmersive = useCallback(() => {
+    const next = !previewVisible
+    if (!previewControlled) setPreviewInternal(next)
+    onShowPreviewChange?.(next)
+  }, [previewVisible, previewControlled, onShowPreviewChange])
+
+  // ===== 主题：受控优先，未传则由内部 ThemeProvider 维护 =====
+  // ThemeProvider 负责把 resolved 主题写到 <html data-theme> 与 localStorage['app-theme-mode']，
+  // 并监听 storage / matchMedia 变化，与 remons-render-markdown 的配色同源。
+  const theme = useTheme()
+  const themeControlled = themeMode !== undefined
+
+  // 受控：外部值变化时同步给内部 ThemeProvider
+  useEffect(() => {
+    if (themeControlled && themeMode !== theme.mode) {
+      theme.setMode(themeMode)
+    }
+    // 只响应外部值变化；theme.mode / theme.setMode 不入依赖，避免内部切换回声触发重同步
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [themeControlled, themeMode])
+
+  // 非受控：内部切换后把最终模式回传宿主（受控场景由上面的 effect 驱动，不回传）
+  const reportedThemeRef = useRef<ThemeMode | null>(null)
+  useEffect(() => {
+    if (reportedThemeRef.current === null) {
+      reportedThemeRef.current = theme.mode
+      return
+    }
+    if (theme.mode === reportedThemeRef.current) return
+    reportedThemeRef.current = theme.mode
+    if (themeControlled && theme.mode === themeMode) return
+    onThemeModeChange?.(theme.mode)
+  }, [theme.mode, themeControlled, themeMode, onThemeModeChange])
+
+  const handleToggleTheme = useCallback(() => {
+    // 按当前实际生效的深/浅取反，'system' 下也能切到相反主题
+    const next: ThemeMode = theme.isDark ? 'light' : 'dark'
+    if (themeControlled) {
+      onThemeModeChange?.(next)
+      return
+    }
+    theme.setMode(next)
+  }, [theme.isDark, themeControlled, onThemeModeChange, theme.setMode])
+
+  // 悬浮操作组：受控但没给回调时按钮点了也不会生效，直接不渲染
+  const floatingConfig: FloatingActionsConfig | null =
+    floatingActions === true ? {} : floatingActions || null
+  const showThemeAction =
+    !!floatingConfig && floatingConfig.theme !== false && (!themeControlled || !!onThemeModeChange)
+  const showImmersiveAction =
+    !!floatingConfig && floatingConfig.immersive !== false && (!previewControlled || !!onShowPreviewChange)
+
+  // ===== 视图模式：受控优先；'preview' 下不挂载 CodeMirror 与工具栏 =====
+  const modeControlled = mode !== undefined
+  const [modeInternal, setModeInternal] = useState<EditorMode>(defaultMode)
+  const currentMode: EditorMode = modeControlled ? (mode as EditorMode) : modeInternal
+  const previewMode = currentMode === 'preview'
+  // 只读预览的滚动容器：外层全宽滚动（滚动条贴面板右缘），内层 960px 居中排版
+  const previewScrollRef = useRef<HTMLDivElement | null>(null)
+
+  const handleToggleMode = useCallback(() => {
+    const next: EditorMode = currentMode === 'edit' ? 'preview' : 'edit'
+    if (!modeControlled) setModeInternal(next)
+    onModeChange?.(next)
+  }, [currentMode, modeControlled, onModeChange])
+
+  const showModeAction =
+    !!floatingConfig && floatingConfig.mode !== false && (!modeControlled || !!onModeChange)
 
   // 容器编辑弹窗状态
   const [dialogVisible, setDialogVisible] = useState(false)
@@ -291,28 +407,52 @@ const MarkdownEditorInner = (
   )
 
   return (
-    <div className={fullscreen ? 'markdown-editor-app fullscreen' : 'markdown-editor-app'}>
-      <Toolbar
-        editorView={editorView}
-        fullscreen={fullscreen}
-        onToggleFullscreen={fullscreenProp ? toggleFullscreen : undefined}
-        extraItems={extraToolbarItems}
-        uploadConfig={uploadConfig}
-        notify={notify}
-        onOpenWrapDialog={handleOpenWrapDialog}
-      />
-      {showPreview ? (
-        <SplitPanels
-          leftPanel={editorNode}
-          rightPanel={
-            <Preview
+    <div
+      className={[
+        'markdown-editor-app',
+        fullscreen ? 'fullscreen' : '',
+        previewMode ? 'md-preview-mode' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      {previewMode ? (
+        // 只读预览：仅渲染 Markdown，不挂载 CodeMirror 与工具栏
+        <div className="md-preview-only" ref={previewScrollRef}>
+          <div className="md-preview-only-inner">
+            <RenderMarkdown
               content={content}
-              ref={handlePreviewRef}
-              previewOptions={previewOptions}
+              // 回到顶部监听外层滚动容器；宿主可在 previewOptions 中显式覆盖
+              backTopTarget={() => previewScrollRef.current}
+              {...(previewOptions as PreviewOptions)}
             />
-          }
-        />
-      ) : editorNode}
+          </div>
+        </div>
+      ) : (
+        <>
+          <Toolbar
+            editorView={editorView}
+            fullscreen={fullscreen}
+            onToggleFullscreen={fullscreenProp ? toggleFullscreen : undefined}
+            extraItems={extraToolbarItems}
+            uploadConfig={uploadConfig}
+            notify={notify}
+            onOpenWrapDialog={handleOpenWrapDialog}
+          />
+          {previewVisible ? (
+            <SplitPanels
+              leftPanel={editorNode}
+              rightPanel={
+                <Preview
+                  content={content}
+                  ref={handlePreviewRef}
+                  previewOptions={previewOptions}
+                />
+              }
+            />
+          ) : editorNode}
+        </>
+      )}
       {/* 容器属性编辑弹窗 */}
       <EditDialog
         visible={dialogVisible}
@@ -332,6 +472,20 @@ const MarkdownEditorInner = (
         onClose={handleWrapDialogClose}
         onRemove={handleWrapRemove}
       />
+      {floatingConfig && (
+        <FloatingActions
+          isDark={theme.isDark}
+          mode={currentMode}
+          previewVisible={previewVisible}
+          showTheme={showThemeAction}
+          showImmersive={showImmersiveAction}
+          showMode={showModeAction}
+          extra={floatingConfig.extra}
+          onToggleTheme={handleToggleTheme}
+          onToggleImmersive={handleToggleImmersive}
+          onToggleMode={handleToggleMode}
+        />
+      )}
     </div>
   )
 }
@@ -339,16 +493,20 @@ const MarkdownEditorInner = (
 const MarkdownEditor = forwardRef<MarkdownEditorRef, MarkdownEditorProps>(MarkdownEditorInner)
 
 /**
- * 包一层 antd App：为库内部的 message 等反馈组件提供上下文；
- * 宿主已有 App 包裹时内层仅作兜底（component={false} 不额外渲染 DOM）。
+ * 包一层 antd App 与 ThemeProvider：
+ * - App 为库内部的 message 等反馈组件提供上下文；宿主已有 App 包裹时内层仅作兜底（component={false} 不额外渲染 DOM）。
+ * - ThemeProvider 统一管理深浅主题（写 <html data-theme> + localStorage['app-theme-mode']），
+ *   与 remons-render-markdown 的配色变量同源；受控用法由 themeMode / onThemeModeChange 透传。
  * 注意：必须用 forwardRef 透传 ref，React 18 下普通函数组件不接收 ref 属性，
  * 否则宿主通过 ref.getContent() 拿到的永远是空内容。
  */
 const MarkdownEditorWithApp = forwardRef<MarkdownEditorRef, MarkdownEditorProps>((props, ref) => {
   return (
-    <App component={false}>
-      <MarkdownEditor {...props} ref={ref} />
-    </App>
+    <ThemeProvider>
+      <App component={false}>
+        <MarkdownEditor {...props} ref={ref} />
+      </App>
+    </ThemeProvider>
   )
 })
 

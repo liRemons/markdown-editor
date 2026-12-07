@@ -1,6 +1,8 @@
 import MarkdownEditor from './MarkdownEditor'
 import { useRegisterToolbar } from './hooks/useRegisterToolbar'
 import defaultContent from './test.md?raw'
+// 单点能力的 mock 数据（如脚注）：用 ?mock=footnotes 切换，避免往 test.md 里堆样例
+import footnotesContent from './mock/footnotes.md?raw'
 import { registerAll, configure, excludedSelectors } from 'remons-markdown-plugins'
 import 'remons-markdown-plugins/style.css'
 import { LinkOutlined, TagOutlined, NotificationOutlined, EnvironmentOutlined, Html5Outlined } from '@ant-design/icons'
@@ -102,13 +104,19 @@ const previewOptions = {
   customRenderers: [(md: Parameters<typeof registerAll>[0]) => md.use(registerAll)],
 }
 
+// demo 初始内容：默认 test.md；?mock=footnotes 切到脚注样例
+const mockName = new URLSearchParams(window.location.search).get('mock')
+const initialContent = mockName === 'footnotes' ? footnotesContent : defaultContent
+
 function App() {
   // 将上方 schema 注册到全局工具栏/容器编辑（对应 :::name 的“编辑”入口）
   useRegisterToolbar(TOOLBAR_SCHEMAS)
 
   return (
     <MarkdownEditor
-      defaultValue={defaultContent}
+      defaultValue={initialContent}
+      // 左下角悬浮操作组：沉浸式 / 深浅主题 / 只读预览（内部维护状态并持久化）
+      floatingActions
       uploadConfig={{
         uploadUrl: `${remote}/content/uploadMarkdownImg`,
         onGetUploadUrl: (result) => {

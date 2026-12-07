@@ -1,0 +1,30 @@
+/* 只读预览模式（mode='preview'）：不挂工具栏与 CodeMirror，整块交给 Markdown 正文 */
+
+/* 滚动发生在外层全宽容器上，滚动条贴面板右缘；
+   内层只负责 960px 居中排版 */
+.md-preview-only {
+  /* 保持 static：不作为绝对定位的包含块，
+     让 RenderMarkdown 的 TOC 按钮/侧边栏上溢到不滚动的 .markdown-editor-app，
+     钉在面板顶部而不是跟着正文滚走 */
+  position: static;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--remons-md-editor-bg-primary);
+  color: var(--remons-md-editor-color-text);
+}
+
+.md-preview-only-inner {
+  box-sizing: border-box;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 40px 96px;
+}
+
+/* RenderMarkdown 根节点自带主题底色与 position: relative：
+   预览态改为透明 + static，与容器背景融合，并让 TOC 的包含块继续上溢 */
+.md-preview-only .markdown {
+  background: transparent;
+  color: inherit;
+  position: static;
+}

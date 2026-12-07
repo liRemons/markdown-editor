@@ -29,7 +29,15 @@ export default function App() {
 | value | string | - | 受控模式下的内容（需配合 onChange 使用） |
 | defaultValue | string | '' | 非受控模式下的初始内容 |
 | onChange | (value: string) => void | - | 内容变更回调 |
-| showPreview | boolean | true | 是否显示预览面板 |
+| showPreview | boolean | - | 预览面板显隐（受控）；不传则由内部维护，初始值取 `defaultShowPreview` |
+| defaultShowPreview | boolean | true | 非受控场景下预览面板的初始显隐 |
+| onShowPreviewChange | (show: boolean) => void | - | 预览面板显隐变化（点击左下角沉浸式按钮时触发） |
+| themeMode | `'light' \| 'dark' \| 'system'` | - | 主题模式（受控）；不传则由内部 ThemeProvider 维护并持久化到 `localStorage['app-theme-mode']` |
+| onThemeModeChange | (mode: ThemeMode) => void | - | 主题模式变化（点击左下角主题按钮时触发） |
+| floatingActions | `boolean \| FloatingActionsConfig` | - | 左下角悬浮操作组；`true` 等价于 `{ theme: true, immersive: true, mode: true }` |
+| mode | `'edit' \| 'preview'` | - | 视图模式（受控）；`preview` 下不挂载 CodeMirror 与工具栏，仅渲染 Markdown |
+| defaultMode | `'edit' \| 'preview'` | 'edit' | 非受控场景下的初始视图模式 |
+| onModeChange | (mode: EditorMode) => void | - | 视图模式变化（点击左下角编辑/预览按钮时触发） |
 | fullscreen | boolean | true | 是否显示全屏按钮 |
 | previewOptions | PreviewOptions | - | 预览渲染配置，类型继承自 `RenderMarkdownProps` |
 | languages | Record<string, any> \| null | - | 代码高亮语言包（与内置 languagesCommon 合并注册） |
@@ -38,6 +46,26 @@ export default function App() {
 | onNotify | (type, content) => void | - | 提示注入点，缺省使用 antd App 上下文的 message |
 
 > 同页面存在多个编辑器实例时，推荐用 `schemas` 局部注册代替 `useRegisterToolbar`，避免全局注册表互相覆盖。
+
+#### 左下角悬浮操作组
+
+```tsx
+// 非受控：显隐、主题、视图模式均由组件内部维护（主题持久化到 localStorage）
+<MarkdownEditor floatingActions />
+
+// 受控：由宿主决定，适用于标题栏命令、跨面板同步等场景
+<MarkdownEditor
+  showPreview={showPreview}
+  onShowPreviewChange={setShowPreview}
+  mode={mode}
+  onModeChange={setMode}           // 'edit' | 'preview'
+  themeMode={themeMode}            // 'light' | 'dark'；'system' 建议由宿主解析后传入
+  onThemeModeChange={setThemeMode}
+  floatingActions={{ theme: true, immersive: true, mode: true }}
+/>
+```
+
+> `showPreview` / `themeMode` 传了值但没给对应回调时，按钮不会渲染——受控却无法回写，点了也不会生效。
 
 ### MarkdownEditorRef
 

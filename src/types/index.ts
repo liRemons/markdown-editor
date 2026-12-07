@@ -172,6 +172,22 @@ export interface DialogRenderContext {
 export type NotifyFn = (type: 'info' | 'warning' | 'error', content: string) => void
 
 /**
+ * 左下角悬浮操作组配置
+ * - 不传：不渲染（默认关闭，避免存量宿主凭空多出 UI）
+ * - true：等价于 { theme: true, immersive: true }
+ */
+export interface FloatingActionsConfig {
+  /** 主题切换按钮，默认 true */
+  theme?: boolean
+  /** 沉浸式编辑按钮（隐藏 / 显示右侧预览面板），默认 true */
+  immersive?: boolean
+  /** 「可视化编辑 / 只读预览」切换按钮，默认 true */
+  mode?: boolean
+  /** 追加自定义按钮（如宿主的额外动作），渲染在按钮组末尾 */
+  extra?: React.ReactNode
+}
+
+/**
  * 图片上传配置
  */
 export interface ImageUploadConfig {
