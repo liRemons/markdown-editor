@@ -1,6 +1,6 @@
 import { useState, useRef, useCallback, useEffect, useMemo, useSyncExternalStore, forwardRef, useImperativeHandle } from 'react'
 import type React from 'react'
-import { App, message } from 'antd'
+import { App, message, ConfigProvider, theme as antdTheme } from 'antd'
 import Editor from './components/Editor'
 import Preview from './components/Preview'
 import SplitPanels from './components/Panel/SplitPanels'
@@ -51,8 +51,8 @@ export interface MarkdownEditorProps {
   /** 主题模式变化（点击左下角主题按钮时触发） */
   onThemeModeChange?: (mode: ThemeMode) => void
   /**
-   * 左下角悬浮操作组配置：true 等价于 { theme: true, immersive: true, mode: true }。
-   * 缺省不渲染，避免存量宿主凭空多出 UI。
+   * 左下角悬浮操作组配置：true 等价于 { theme: true, immersive: true, mode: true }，也是默认值。
+   * 传 false 或按位关闭（{ mode: false }）可裁剪。
    */
   floatingActions?: boolean | FloatingActionsConfig
   /**
@@ -101,7 +101,7 @@ const MarkdownEditorInner = (
     onShowPreviewChange,
     themeMode,
     onThemeModeChange,
-    floatingActions,
+    floatingActions = true,
     mode,
     defaultMode = 'edit',
     onModeChange,
@@ -493,6 +493,25 @@ const MarkdownEditorInner = (
 const MarkdownEditor = forwardRef<MarkdownEditorRef, MarkdownEditorProps>(MarkdownEditorInner)
 
 /**
+ * 把库内所有 antd 组件挂到当前主题：
+ * <html data-theme="dark"> 只影响我们自绘的样式，antd 默认仍走浅色算法，
+ * 弹窗、下拉、日期面板会保持白底。这里只按 isDark 切 defaultAlgorithm / darkAlgorithm，
+ * 不给任何 token 覆盖 —— 配色完全交给 antd 自己，避免出现两套色板。
+ */
+const AntdThemeBridge = ({ children }: { children: React.ReactNode }) => {
+  const { isDark } = useTheme()
+
+  const config = useMemo(
+    () => ({
+      algorithm: isDark ? antdTheme.darkAlgorithm : antdTheme.defaultAlgorithm,
+    }),
+    [isDark]
+  )
+
+  return <ConfigProvider theme={config}>{children}</ConfigProvider>
+}
+
+/**
  * 包一层 antd App 与 ThemeProvider：
  * - App 为库内部的 message 等反馈组件提供上下文；宿主已有 App 包裹时内层仅作兜底（component={false} 不额外渲染 DOM）。
  * - ThemeProvider 统一管理深浅主题（写 <html data-theme> + localStorage['app-theme-mode']），
@@ -503,9 +522,11 @@ const MarkdownEditor = forwardRef<MarkdownEditorRef, MarkdownEditorProps>(Markdo
 const MarkdownEditorWithApp = forwardRef<MarkdownEditorRef, MarkdownEditorProps>((props, ref) => {
   return (
     <ThemeProvider>
-      <App component={false}>
-        <MarkdownEditor {...props} ref={ref} />
-      </App>
+      <AntdThemeBridge>
+        <App component={false}>
+          <MarkdownEditor {...props} ref={ref} />
+        </App>
+      </AntdThemeBridge>
     </ThemeProvider>
   )
 })

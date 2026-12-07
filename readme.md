@@ -34,7 +34,7 @@ export default function App() {
 | onShowPreviewChange | (show: boolean) => void | - | 预览面板显隐变化（点击左下角沉浸式按钮时触发） |
 | themeMode | `'light' \| 'dark' \| 'system'` | - | 主题模式（受控）；不传则由内部 ThemeProvider 维护并持久化到 `localStorage['app-theme-mode']` |
 | onThemeModeChange | (mode: ThemeMode) => void | - | 主题模式变化（点击左下角主题按钮时触发） |
-| floatingActions | `boolean \| FloatingActionsConfig` | - | 左下角悬浮操作组；`true` 等价于 `{ theme: true, immersive: true, mode: true }` |
+| floatingActions | `boolean \| FloatingActionsConfig` | `true` | 左下角悬浮操作组；`true` 等价于 `{ theme: true, immersive: true, mode: true }`，传 `false` 关闭 |
 | mode | `'edit' \| 'preview'` | - | 视图模式（受控）；`preview` 下不挂载 CodeMirror 与工具栏，仅渲染 Markdown |
 | defaultMode | `'edit' \| 'preview'` | 'edit' | 非受控场景下的初始视图模式 |
 | onModeChange | (mode: EditorMode) => void | - | 视图模式变化（点击左下角编辑/预览按钮时触发） |

@@ -19,18 +19,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  box-sizing: border-box;
   min-width: 32px;
   height: 32px;
   padding: 0 8px;
-  border: none;
+  border: 0 !important;
   border-radius: 6px;
   background: transparent;
+  box-shadow: none !important;
   cursor: pointer;
   font-size: 16px;
   font-weight: 500;
   color: var(--remons-md-editor-color-text);
   transition: background-color 0.15s, color 0.15s;
   white-space: nowrap;
+  appearance: none;
 
   svg {
     width: 16px;
@@ -67,10 +70,27 @@
   }
 }
 
-:where(.css-dev-only-do-not-override-u6izyw).ant-btn:not(:disabled):not(.ant-btn-disabled):hover {
-  border: none !important;
-  background-color: var(--remons-md-editor-bg-hover) !important;
-  color: var(--remons-md-editor-color-text-hover) !important;
+/* ===== antd Tooltip 浮层 =====
+   antd 的气泡底色取的是 colorBgSpotlight（浅色近黑），和本组件主题无关；
+   而箭头由 roundedArrow 单独取 --arrow-background-color。只改一处就会出现
+   「气泡是主题色、三角还是默认灰」的错配，所以容器、内层、箭头统一钉到同一个变量。
+   浮层挂在 body 上，颜色随 :root / [data-theme] 的变量走。 */
+.ant-tooltip {
+  --arrow-background-color: var(--remons-md-editor-bg-tooltip) !important;
+}
+
+.ant-tooltip .ant-tooltip-container,
+.ant-tooltip .ant-tooltip-inner {
+  background: var(--remons-md-editor-bg-tooltip) !important;
+  border: 0 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+  color: #fff;
+}
+
+/* 箭头容器本身是个 sizePopupArrow 的方块（overflow:hidden），给它上底色会露出方块，
+   所以只染 ::before 的三角；::after 只承载投影、必须保持透明。 */
+.ant-tooltip .ant-tooltip-arrow::before {
+  background: var(--remons-md-editor-bg-tooltip) !important;
 }
 
 .toolbar-separator {

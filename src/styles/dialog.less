@@ -46,3 +46,21 @@
     gap: 6px
   }
 }
+
+/* 弹窗遮罩：保留 antd 的压暗，再叠一层背景模糊，避免整屏糊成一块死黑 */
+.ant-modal-mask {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+/* antd 弹窗默认叠了三层 box-shadow（0 6px 16px / 0 3px 6px -4px / 0 9px 28px 8px），
+   在模糊过的深色底上会分出一圈圈光晕；这里合成单层投影 + 一条描边把边缘收干净 */
+.ant-modal .ant-modal-container {
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--remons-md-editor-color-border-light);
+}
+
+/* 鼠标触发打开时不给关闭按钮留 focus 描边（键盘 Tab 过来的仍然保留） */
+.ant-modal .ant-modal-close:focus:not(:focus-visible) {
+  outline: none;
+}

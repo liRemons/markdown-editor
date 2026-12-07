@@ -154,6 +154,8 @@ export default function EditDialog({ visible, typeName, currentProps, initKey, o
   })
   const [formProps, setFormProps] = useState<ContainerProps>({})
   const [form] = Form.useForm()
+  // 弹窗内容根节点：用于打开时把焦点交给第一个输入控件
+  const bodyRef = useRef<HTMLDivElement>(null)
 
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
@@ -232,6 +234,19 @@ export default function EditDialog({ visible, typeName, currentProps, initKey, o
     onClose()
   }
 
+  /**
+   * 打开后把焦点交给第一个可输入控件。
+   * antd 只把焦点交给 .ant-modal 容器（tabIndex=-1），部分环境会落到右上角关闭按钮上，
+   * 表现为「刚打开就 focus 了 X」，还带一圈 focus 描边。
+   */
+  const handleAfterOpenChange = (open: boolean) => {
+    if (!open) return
+    const el = bodyRef.current?.querySelector<HTMLElement>(
+      'input:not([type="hidden"]), textarea, .ant-select input'
+    )
+    el?.focus()
+  }
+
   if (!schema) {
     return null
   }
@@ -274,6 +289,7 @@ export default function EditDialog({ visible, typeName, currentProps, initKey, o
       width={500}
       onOk={handleOk}
       onCancel={handleClose}
+      afterOpenChange={handleAfterOpenChange}
       okText="保存"
       cancelText="取消"
       footer={onRemove ? (
@@ -287,7 +303,7 @@ export default function EditDialog({ visible, typeName, currentProps, initKey, o
       ) : undefined
       }
     >
-      {renderDialogContent()}
+      <div ref={bodyRef}>{renderDialogContent()}</div>
     </Modal>
   )
 }
