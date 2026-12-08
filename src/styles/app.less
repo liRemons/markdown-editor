@@ -9,6 +9,9 @@
   border: 1px solid var(--markdown-editor-color-border);
   border-radius: 12px;
   background: var(--remons-md-editor-bg-primary);
+  /* 容器查询锚点：下面各处的 @container 都以「组件自身宽度」为基准，
+     宿主把编辑器嵌进窄侧栏（视口很宽）时也能命中窄屏样式 */
+  container-type: inline-size;
 
   .ant-btn:hover {
     border: none !important;
@@ -24,7 +27,18 @@
     bottom: 0;
     z-index: 9999;
     background: var(--remons-md-editor-bg-fullscreen);
-    width: 100vw;
+    /* 四边钉 0 已确定尺寸；height 再显式给一遍是为跟随移动端地址栏收放：
+       100vh 作兜底，100dvh 覆盖（不支持 dvh 的旧浏览器会忽略后一条） */
     height: 100vh;
+    height: 100dvh;
+  }
+}
+
+/* 手机屏：铺满视口时圆角会露出底色，直接方角。
+   这条只能留在 @media 里——容器查询无法命中容器元素自身；
+   嵌在窄侧栏时圆角要保留（那时它是一张卡片） */
+@media (max-width: @mobile-max-width) {
+  .markdown-editor-app {
+    border-radius: 0;
   }
 }

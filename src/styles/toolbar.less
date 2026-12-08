@@ -99,3 +99,41 @@
   background: var(--remons-md-editor-color-border-light);
   margin: 0 4px;
 }
+
+/* ===== 窄屏样式 =====
+   刻意不做换行折叠：20+ 个按钮换行会撑成三四行，把最宝贵的竖向空间吃掉，
+   所以保持单行横向滚动，只把滚动条显式露出来当可滑提示。
+   按钮尺寸沿用桌面 32px（窄屏放大反而占高、也不必要）；
+   同一份规则同时挂 @media（整页铺满手机）和 @container（嵌进窄侧栏、视口仍很宽） */
+.toolbar-narrow() {
+  .toolbar {
+    scrollbar-width: thin;
+    scrollbar-color: var(--remons-md-editor-color-border-light) transparent;
+
+    &::-webkit-scrollbar {
+      height: 3px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--remons-md-editor-color-border-light);
+      border-radius: 2px;
+    }
+  }
+
+  .toolbar-separator {
+    height: 20px;
+    margin: 0 2px;
+  }
+}
+
+@media (max-width: @mobile-max-width) {
+  .toolbar-narrow();
+}
+
+@container (max-width: @mobile-max-width) {
+  .toolbar-narrow();
+}

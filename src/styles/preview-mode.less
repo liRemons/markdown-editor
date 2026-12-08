@@ -18,13 +18,35 @@
   box-sizing: border-box;
   max-width: 960px;
   margin: 0 auto;
-  padding: 24px 40px 96px;
+  /* 底部只留呼吸位：回到顶部按钮是 position: fixed 的浮层，不占文档流；
+     56px 在长文末尾会拖出一条明显空白，收到 40px（窄屏 16px，和左右对齐） */
+  padding: 24px 40px 40px;
 }
 
 /* RenderMarkdown 根节点自带主题底色与 position: relative：
-   预览态改为透明 + static，与容器背景融合，并让 TOC 的包含块继续上溢 */
+   预览态改为透明 + static，与容器背景融合，并让 TOC 的包含块继续上溢。
+   padding 也一并清零：它自带的 10px/8px 会叠加在 .md-preview-only-inner 的留白上，
+   表现为「设了 16px 实际缩进 24px」，预览态的边距统一由外层容器决定 */
 .md-preview-only .markdown {
   background: transparent;
   color: inherit;
   position: static;
+  padding: 0;
+}
+
+/* 窄屏：左右各 40px 的留白在窄容器里吃掉太多正文宽度，收到 16px；
+   底部同步收成 16px（原 32px 在手机上一屏能看出多一截空白）。
+   这条最需要 @container：宿主把编辑器嵌进 400px 侧栏时视口往往是宽的，@media 永远命中不了 */
+.preview-narrow() {
+  .md-preview-only-inner {
+    padding: 16px;
+  }
+}
+
+@media (max-width: @mobile-max-width) {
+  .preview-narrow();
+}
+
+@container (max-width: @mobile-max-width) {
+  .preview-narrow();
 }

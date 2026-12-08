@@ -14,7 +14,9 @@ import {
   CheckSquareOutlined
 } from '@ant-design/icons';
 import IconComponent from '../Icon'
+import { FootnoteIcon } from './icons'
 import { insertAtCursor, insertAtLineStart, wrapSelection, uploadImage, isUploadConfigured, toggleTaskList, toggleHeading, toggleWrap, toggleLinePrefix } from './buttons'
+import { insertFootnote } from '../../utils/footnote'
 
 function Quote() {
   return IconComponent('quote')
@@ -91,6 +93,8 @@ export function createToolbarConfig(options?: ToolbarConfigOptions): ToolbarButt
       },
     },
     { id: 'quote', label: '引用', icon: Quote, handler: (v) => insertAtLineStart(v, '> ') },
+    // 脚注：插入 [^n] 并在文末补定义；光标压在已有标注上时改为跳到定义
+    { id: 'footnote', label: '脚注', icon: FootnoteIcon, handler: (v) => insertFootnote(v) },
     {
       id: 'hr',
       label: '分割线',

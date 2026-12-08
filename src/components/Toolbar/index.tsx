@@ -21,9 +21,11 @@ interface ToolbarProps {
   notify?: NotifyFn
   /** 打开 wrapTags 属性编辑弹窗 */
   onOpenWrapDialog?: (info: WrapInfo | null, typeName: string, props: ContainerProps) => void
+  /** 是否给按钮挂 Tooltip（窄屏 / 触屏关闭，避免点按误触发气泡） */
+  tooltip?: boolean
 }
 
-function Toolbar({ editorView, fullscreen = true, onToggleFullscreen, extraItems, uploadConfig, notify, onOpenWrapDialog }: ToolbarProps) {
+function Toolbar({ editorView, fullscreen = true, onToggleFullscreen, extraItems, uploadConfig, notify, onOpenWrapDialog, tooltip = true }: ToolbarProps) {
   const { config, extraItemsConfig, handleClick } = useToolbar(editorView, { extraItems, uploadConfig, notify, onOpenWrapDialog })
 
   const renderFullscreen = useCallback(() => {
@@ -59,6 +61,7 @@ function Toolbar({ editorView, fullscreen = true, onToggleFullscreen, extraItems
             key={item.id}
             item={item}
             onClick={handleClick}
+            tooltip={tooltip}
           />
         )
       })}
@@ -72,6 +75,7 @@ function Toolbar({ editorView, fullscreen = true, onToggleFullscreen, extraItems
             key={item.id}
             item={item}
             onClick={handleClick}
+            tooltip={tooltip}
           />
         )
       })}

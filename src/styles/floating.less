@@ -1,36 +1,154 @@
-/* 左下角悬浮操作组：纵向排列，减少对正文的横向遮挡
+/* 左下角悬浮操作组：整列按钮贴在左边缘，收起时整列向左塞进边缘、只露出 18px 宽的一条，
+   点它或鼠标掠过再整列滑出来；开关箭头在列底
    （右下角留给 RenderMarkdown 的回到顶部按钮）
    定位基准是 .markdown-editor-app（position: relative），
    组件被嵌入任意容器时也只吸附在编辑器内，不会逃到视口 */
+
+/* 按钮直径 / 间距 / 收起时塞进边缘的深度（露出宽度 = 直径 - 塞入深度）
+   / 展开时离左边缘的距离 / 右侧留给投影的余量（不留就会被 overflow 切出平边） */
+@fab-size: 32px;
+@fab-gap: 8px;
+@fab-tuck: 14px;
+@fab-inset: 8px;
+@fab-bleed: 10px;
+/* 收起/展开的时长：参考站容器是 0.5s，这里取 0.45s 再配同样的缓出曲线，
+   之前 0.3s 会让人感觉「点一下就没了」，看不到滑出的过程 */
+@fab-motion: 0.45s;
+@fab-motion-fade: 0.3s;
+
 .md-floating-actions {
   position: absolute;
-  left: 20px;
-  bottom: 24px;
+  left: 0;
+  /* 底部留出 @fab-bleed，再把它从 bottom 里减掉：视觉位置不变，但最后一颗按钮的投影
+     不会被 overflow: hidden 在下沿切出一条直线 */
+  bottom: (24px - @fab-bleed);
   z-index: 30;
+  /* 按钮宽 + 展开时的内缩量 + 右侧投影余量 */
+  width: @fab-size + @fab-inset + @fab-bleed;
+  padding: @fab-bleed 0;
+  overflow: hidden;
+  /* 容器自身不接管事件：只有按钮那块（以及它多出来的一点热区）可交互，
+     不然左下角会凭空多出一条 32px 宽的点击/悬停带，压住正文 */
+  pointer-events: none;
+  /* 关掉移动端浏览器的点击高亮（Chrome 默认 rgba(51,181,229,0.4) 的蓝块，
+     会把整列热区涂成一片蓝，看着像被选中） */
+  -webkit-tap-highlight-color: transparent;
+}
+
+.md-floating-actions:not(.is-open) {
+  cursor: pointer;
+}
+
+/* 整列一起平移：收起塞进边缘，展开回到原位。
+   align-items 必须是 flex-start：容器比按钮宽 @fab-inset，用 center 会把整列
+   再往右推 @fab-inset/2，按钮就会顶到容器右边被 overflow: hidden 切掉一条 */
+.md-floating-rail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: flex-start;
+  gap: @fab-gap;
+}
+
+/* 收起态只留底部的开关箭头露一条边（18px），其余按钮整颗移出边缘、完全藏起来
+   —— 参考 remons.cn：它不是让每颗都露一条边，而是只剩开关。
+   藏起来的按钮同时置 opacity: 0：单纯移出边缘时投影还会溢进来，在边缘留下一条灰影 */
+.md-floating-list {
+  display: flex;
+  flex-direction: column;
   align-items: center;
+  gap: @fab-gap;
+  transform: translateX(-@fab-size);
+  opacity: 0;
+  transition:
+    transform @fab-motion cubic-bezier(0.32, 0.72, 0.35, 1),
+    opacity @fab-motion-fade ease-in-out;
+  /* 让按钮之间的缝隙也算在这个列表里，鼠标穿过去时 hover 不会中断、整列不会来回弹；
+     收起态它整体在边缘外被裁掉，不会多出热区 */
+  pointer-events: auto;
+}
+
+.md-floating-tab {
+  transform: translateX(-@fab-tuck);
+  transition: transform @fab-motion cubic-bezier(0.32, 0.72, 0.35, 1);
+}
+
+/* 展开：整列回到离边缘 @fab-inset 的位置，别贴着描边 */
+.md-floating-actions.is-open .md-floating-list,
+.md-floating-actions.is-open .md-floating-tab {
+  transform: translateX(@fab-inset);
+}
+
+.md-floating-actions.is-open .md-floating-list {
+  opacity: 1;
+}
+
+/* 桌面有 hover：掠过露出的那条边就展开，移开自动收回。
+   展开是向右平移，光标留在按钮上不会抖 */
+@media (hover: hover) and (pointer: fine) {
+  .md-floating-actions:hover .md-floating-list,
+  .md-floating-actions:hover .md-floating-tab {
+    transform: translateX(@fab-inset);
+  }
+
+  .md-floating-actions:hover .md-floating-list {
+    opacity: 1;
+  }
+}
+
+/* 开关箭头跟着「点击后会往哪走」转：收起时朝右（点它整列往右展开），展开后翻成朝左（点它缩回边缘）。
+   翻转时长跟整列滑动对齐（0.32s 起、略有先后），0.18s 那种瞬翻看着像闪一下 */
+.md-floating-tab svg {
+  transform: rotate(0deg);
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0.35, 1);
+}
+
+.md-floating-actions.is-open .md-floating-tab svg,
+.md-floating-actions:hover .md-floating-tab svg {
+  transform: rotate(180deg);
+}
+
+/* 刚点了「收起」但指针还压在按钮上：压住 :hover，让整列和箭头立刻回到收起态，
+   指针离开容器后（JS 解除 is-hover-locked）hover 再重新生效 */
+.md-floating-actions.is-hover-locked:hover .md-floating-list {
+  transform: translateX(-@fab-size);
+  opacity: 0;
+}
+
+.md-floating-actions.is-hover-locked:hover .md-floating-tab {
+  transform: translateX(-@fab-tuck);
+}
+
+.md-floating-actions.is-hover-locked:hover .md-floating-tab svg {
+  transform: rotate(0deg);
 }
 
 /* 悬浮图标按钮：颜色取自主题变量，深浅切换时同步生效 */
 .md-action {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: @fab-size;
+  height: @fab-size;
   padding: 0;
-  /* 描边跟面板 data-theme 走（浅 #d0d7de / 深 #3a3f4b），
-     而不是宿主窗口的边框色，避免「浅色按钮 + 深色边框」的错配 */
-  border: 1px solid var(--remons-md-editor-color-border-light);
+  /* 容器是 pointer-events: none，这里必须显式打开，否则鼠标点击会穿透到正文 */
+  pointer-events: auto;
+  /* 材质对齐 remons.cn 的圆形按钮：15% 白 + blur(10px) 毛玻璃 + 80% 白描边，
+     底下的正文/背景透上来，深浅主题各一套变量 */
+  border: 1px solid var(--remons-md-editor-fab-border);
   border-radius: 50%;
-  background: var(--remons-md-editor-bg-hover);
+  background: var(--remons-md-editor-fab-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: var(--remons-md-editor-color-text);
   cursor: pointer;
   user-select: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
-  transition: background-color 0.2s ease-in-out;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--remons-md-editor-fab-shadow);
+  transition:
+    background-color 0.2s ease-in-out,
+    border-color 0.2s ease-in-out,
+    box-shadow 0.2s ease-in-out;
 }
 
 .md-action svg {
@@ -39,17 +157,65 @@
   display: block;
 }
 
+/* .md-action 上的 transition 会把 .md-floating-tab 的 transform 时长覆盖掉
+   （两者都是单类选择器，后写的生效），结果开关 0.2s 就滑完、整列要 0.45s，
+   看着像「这颗按钮的动画特别快」。这里在 .md-action 之后重新声明一次 */
+.md-floating-tab {
+  transition:
+    transform @fab-motion cubic-bezier(0.32, 0.72, 0.35, 1),
+    background-color 0.2s ease-in-out,
+    border-color 0.2s ease-in-out,
+    box-shadow 0.2s ease-in-out;
+}
+
+/* 开关上方补 8px 热区（正好吃掉它与最后一颗按钮的间距）：
+   鼠标从按钮挪到开关时不会掉出 hover、让整列来回弹 */
+.md-floating-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -@fab-gap;
+  height: @fab-gap;
+}
+
+/* hover 与参考站一致：底色不动，描边转深、投影放大 */
 .md-action:hover {
-  background: var(--remons-md-editor-bg-active);
+  border-color: var(--remons-md-editor-fab-border-hover);
+  box-shadow: var(--remons-md-editor-fab-shadow-hover);
   color: var(--remons-md-editor-color-text-hover);
 }
 
 /* 沉浸式开启时保持高亮，便于识别当前状态 */
 .md-action[aria-pressed='true'] {
-  background: var(--remons-md-editor-bg-active);
+  border-color: var(--remons-md-editor-fab-border-hover);
+  box-shadow: var(--remons-md-editor-fab-shadow-hover);
 }
 
 .md-action:focus-visible {
   outline: 1px solid var(--remons-md-editor-color-focus);
   outline-offset: 2px;
+}
+
+/* 窄屏：整体往边角收，避免和正文首行/末行挤在一起；
+   尺寸沿用桌面 32px（放大到 40px 反而更挡正文）。右下角仍是 RenderMarkdown 的回到顶部按钮 */
+.floating-narrow() {
+  .md-floating-actions {
+    bottom: (16px - @fab-bleed);
+  }
+
+  /* 毛玻璃本身已经是半透明 + 背景模糊，压在正文上不会盖死字，窄屏不用再单独改成实底 */
+  .md-action:active,
+  .md-action:focus-visible {
+    border-color: var(--remons-md-editor-fab-border-hover);
+    box-shadow: var(--remons-md-editor-fab-shadow-hover);
+  }
+}
+
+@media (max-width: @mobile-max-width) {
+  .floating-narrow();
+}
+
+@container (max-width: @mobile-max-width) {
+  .floating-narrow();
 }

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type React from 'react'
 
 /** 编辑器视图模式：可视化编辑 / 只读预览 */
@@ -25,9 +26,20 @@ export interface FloatingActionsProps {
 
 /**
  * 左下角悬浮操作组。
+ * 默认只露一个贴左边缘的小 tab（不挡正文），hover 或点按后展开成按钮列；
+ * 展开态由组件状态（点按，触屏用）与 CSS :hover（桌面用）共同驱动。
  * 图标统一 16px 线性风格、stroke 取 currentColor，
  * 颜色随 .md-action 的 color（组件库主题变量）自动跟随深浅主题。
  */
+
+/** tab 上的展开指示：收起时朝右（按钮往右展开），展开后翻转 180° 朝左 */
+function ChevronIcon() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6.2 3.6 10.6 8l-4.4 4.4" />
+    </svg>
+  )
+}
 
 function SunIcon() {
   return (
@@ -88,6 +100,12 @@ export default function FloatingActions({
   onToggleImmersive,
   onToggleMode,
 }: FloatingActionsProps) {
+  // 触屏没有 hover：靠点露出的那条边展开、点箭头收起；桌面 hover 也展开
+  const [open, setOpen] = useState(false)
+  /* 刚点「收起」时鼠标还压在按钮上，CSS :hover 会立刻把整列又拉开、箭头也不翻回来。
+     这里锁一下 hover，等指针离开容器再解锁 */
+  const [hoverLocked, setHoverLocked] = useState(false)
+
   if (!showTheme && !showImmersive && !showMode && !extra) return null
 
   const themeTitle = isDark ? '切换到浅色主题' : '切换到深色主题'
@@ -96,44 +114,79 @@ export default function FloatingActions({
     : '退出沉浸式编辑（显示预览）'
   const modeTitle = mode === 'edit' ? '切换到只读预览' : '切换到可视化编辑'
 
+  /** 点完动作顺手收起：不然窄屏上整列按钮一直盖着正文 */
+  const run = (action?: () => void) => () => {
+    action?.()
+    /* 动作先执行，收起延后一点：立刻 setOpen(false) 会让整列在点击的同一帧开始往外跑，
+       看着像「点一下就没了」；留 160ms 让按压反馈先落地，再跑 0.45s 的收起动画 */
+    window.setTimeout(() => setOpen(false), 160)
+  }
+
   return (
-    <div className="md-floating-actions">
-      {/* 只读预览下没有「分栏」概念，隐藏沉浸式按钮 */}
-      {showImmersive && mode === 'edit' && (
+    <div
+      className={`md-floating-actions${open ? ' is-open' : ''}${hoverLocked ? ' is-hover-locked' : ''}`}
+      onPointerLeave={() => setHoverLocked(false)}
+    >
+      {/* 整列一起平移：收起塞进左边缘，只露出右边一条 */}
+      <div className="md-floating-rail">
+        <div className="md-floating-list">
+          {/* 只读预览下没有「分栏」概念，隐藏沉浸式按钮 */}
+          {showImmersive && mode === 'edit' && (
+            <button
+              type="button"
+              className="md-action"
+              title={immersiveTitle}
+              aria-label={previewVisible ? '沉浸式编辑' : '退出沉浸式编辑'}
+              aria-pressed={!previewVisible}
+              /* 收起时只剩一条边露在外面，别让它进键盘 Tab 序列 */
+              tabIndex={open ? 0 : -1}
+              onClick={run(onToggleImmersive)}
+            >
+              <PanelIcon split={previewVisible} />
+            </button>
+          )}
+          {showTheme && (
+            <button
+              type="button"
+              className="md-action"
+              title={themeTitle}
+              aria-label={themeTitle}
+              tabIndex={open ? 0 : -1}
+              onClick={run(onToggleTheme)}
+            >
+              {isDark ? <SunIcon /> : <MoonIcon />}
+            </button>
+          )}
+          {showMode && (
+            <button
+              type="button"
+              className="md-action"
+              title={modeTitle}
+              aria-label={modeTitle}
+              tabIndex={open ? 0 : -1}
+              onClick={run(onToggleMode)}
+            >
+              {mode === 'edit' ? <EyeIcon /> : <PencilIcon />}
+            </button>
+          )}
+          {extra}
+        </div>
         <button
           type="button"
-          className="md-action"
-          title={immersiveTitle}
-          aria-label={previewVisible ? '沉浸式编辑' : '退出沉浸式编辑'}
-          aria-pressed={!previewVisible}
-          onClick={onToggleImmersive}
+          className="md-action md-floating-tab"
+          aria-expanded={open}
+          aria-label={open ? '收起快捷操作' : '展开快捷操作'}
+          title={open ? '收起快捷操作' : '展开快捷操作'}
+          onClick={(e) => {
+            setOpen((v) => !v)
+            // 收起后立刻取消按钮焦点，不然焦点环/悬停态会让箭头晚一步才翻回去
+            setHoverLocked(open)
+            e.currentTarget.blur()
+          }}
         >
-          <PanelIcon split={previewVisible} />
+          <ChevronIcon />
         </button>
-      )}
-      {showTheme && (
-        <button
-          type="button"
-          className="md-action"
-          title={themeTitle}
-          aria-label={themeTitle}
-          onClick={onToggleTheme}
-        >
-          {isDark ? <SunIcon /> : <MoonIcon />}
-        </button>
-      )}
-      {showMode && (
-        <button
-          type="button"
-          className="md-action"
-          title={modeTitle}
-          aria-label={modeTitle}
-          onClick={onToggleMode}
-        >
-          {mode === 'edit' ? <EyeIcon /> : <PencilIcon />}
-        </button>
-      )}
-      {extra}
+      </div>
     </div>
   )
 }

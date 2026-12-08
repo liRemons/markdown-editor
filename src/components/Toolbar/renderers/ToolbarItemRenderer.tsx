@@ -6,6 +6,8 @@ import type { ToolbarButtonConfig } from '../../../types'
 interface Props {
   item: ToolbarButtonConfig
   onClick: (item: ToolbarButtonConfig) => void
+  /** 是否用 Tooltip 展示按钮名。触屏（窄屏）下关闭：手指点按会误触发气泡并挡住输入区 */
+  tooltip?: boolean
 }
 
 /**
@@ -34,14 +36,18 @@ function renderIcon(icon: ComponentType | ReactNode): ReactNode {
   return icon as ReactNode
 }
 
-export function ToolbarItemRenderer({ item, onClick }: Props) {
+export function ToolbarItemRenderer({ item, onClick, tooltip = true }: Props) {
+  // tooltip=false（触屏）时不给按钮包 Tooltip
+  const withTooltip = (node: ReactNode): ReactNode =>
+    tooltip ? <Tooltip title={item.label}>{node}</Tooltip> : node
+
   // 有 children 的渲染为下拉菜单：点击经 menu.onClick 分发，键盘选择菜单项同样生效
   if (item.children && item.children.length > 0) {
     return (
       <>
         {item.separatorBefore && <div className="toolbar-separator" />}
         <div className="toolbar-group">
-          <Tooltip title={item.label}>
+          {withTooltip(
             <Dropdown
               menu={{
                 items: item.children.map(child => ({
@@ -66,7 +72,7 @@ export function ToolbarItemRenderer({ item, onClick }: Props) {
                 <DownOutlined style={{ fontSize: 10 }} />
               </Button>
             </Dropdown>
-          </Tooltip>
+          )}
         </div>
       </>
     )
@@ -78,7 +84,7 @@ export function ToolbarItemRenderer({ item, onClick }: Props) {
     <>
       {item.separatorBefore && <div className="toolbar-separator" />}
       <div className="toolbar-group">
-        <Tooltip title={item.label}>
+        {withTooltip(
           <Button
             id={item.id}
             className="toolbar-button"
@@ -89,7 +95,7 @@ export function ToolbarItemRenderer({ item, onClick }: Props) {
           >
             {item.icon && renderIcon(item.icon)}
           </Button>
-        </Tooltip>
+        )}
       </div>
     </>
   )

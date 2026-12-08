@@ -21,6 +21,7 @@ import { ReadOutlined } from '@ant-design/icons'
 import type { EditorView } from '@codemirror/view'
 import { useFullscreen } from './hooks/useFullscreen'
 import { useScrollSync } from './hooks/useScrollSync'
+import { useContainerWidth, MOBILE_MAX_WIDTH } from './hooks/useMediaQuery'
 
 export interface MarkdownEditorRef {
   getContent: () => string
@@ -123,15 +124,22 @@ const MarkdownEditorInner = (
   useScrollSync(scrollDOM, previewEl, '.markdown > .markdown-html')
 
   // ===== 预览面板显隐：受控优先，未传则由内部维护 =====
+  // 窄屏不提供双栏：每栏只剩一百多像素时两侧都不可读，因此无论宿主把 showPreview
+  // 设成什么，渲染上都按单栏处理；视图切换能力保留在左下角的「编辑 / 只读预览」按钮上。
+  // 判定依据是**组件自身宽度**（ResizeObserver）而不是视口宽度——嵌在窄侧栏、
+  // 或 CMS 里只占 400px 时，视口断点永远命中不了，只能按容器宽度走。
+  const [rootRef, rootWidth] = useContainerWidth<HTMLDivElement>()
+  const isMobile = rootWidth > 0 && rootWidth <= MOBILE_MAX_WIDTH
   const previewControlled = showPreview !== undefined
   const [previewInternal, setPreviewInternal] = useState(defaultShowPreview)
-  const previewVisible = previewControlled ? (showPreview as boolean) : previewInternal
+  const previewVisibleRaw = previewControlled ? (showPreview as boolean) : previewInternal
+  const previewVisible = previewVisibleRaw && !isMobile
 
   const handleToggleImmersive = useCallback(() => {
-    const next = !previewVisible
+    const next = !previewVisibleRaw
     if (!previewControlled) setPreviewInternal(next)
     onShowPreviewChange?.(next)
-  }, [previewVisible, previewControlled, onShowPreviewChange])
+  }, [previewVisibleRaw, previewControlled, onShowPreviewChange])
 
   // ===== 主题：受控优先，未传则由内部 ThemeProvider 维护 =====
   // ThemeProvider 负责把 resolved 主题写到 <html data-theme> 与 localStorage['app-theme-mode']，
@@ -176,8 +184,12 @@ const MarkdownEditorInner = (
     floatingActions === true ? {} : floatingActions || null
   const showThemeAction =
     !!floatingConfig && floatingConfig.theme !== false && (!themeControlled || !!onThemeModeChange)
+  // 沉浸式（分栏显隐）按钮只在有双栏时才有意义，窄屏直接不渲染
   const showImmersiveAction =
-    !!floatingConfig && floatingConfig.immersive !== false && (!previewControlled || !!onShowPreviewChange)
+    !!floatingConfig &&
+    floatingConfig.immersive !== false &&
+    !isMobile &&
+    (!previewControlled || !!onShowPreviewChange)
 
   // ===== 视图模式：受控优先；'preview' 下不挂载 CodeMirror 与工具栏 =====
   const modeControlled = mode !== undefined
@@ -408,6 +420,7 @@ const MarkdownEditorInner = (
 
   return (
     <div
+      ref={rootRef}
       className={[
         'markdown-editor-app',
         fullscreen ? 'fullscreen' : '',
@@ -438,8 +451,10 @@ const MarkdownEditorInner = (
             uploadConfig={uploadConfig}
             notify={notify}
             onOpenWrapDialog={handleOpenWrapDialog}
+            tooltip={!isMobile}
           />
           {previewVisible ? (
+            // 仅宽屏会走到这里：previewVisible 在窄屏被强制为 false
             <SplitPanels
               leftPanel={editorNode}
               rightPanel={

@@ -16,9 +16,22 @@
   height: 100%;
 }
 
+/* 单栏场景（沉浸式 / 窄屏）编辑器直接作为 .markdown-editor-app 的 flex 子项：
+   此时 height:100% 会把工具栏的高度一起算进去，底部被顶出可视区；
+   用 flex 分配剩余高度（flex-basis 0 覆盖 height），双栏时父级不是 flex，规则自然不生效 */
+.markdown-editor-app > .editor {
+  flex: 1 1 0;
+  min-height: 0;
+  height: auto;
+}
+
 .cm-scroller {
   font-family: Consolas, Inter, 'Noto Sans SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Microsoft YaHei', sans-serif !important;
+  /* 字号必须显式钉住：不写就会跟着祖先继承——双栏时继承 antd Splitter 的 14px，
+     沉浸式单栏/窄屏时继承根节点的 16px，同一个组件出现两种观感。
+     正文与行号共用这一个值（CodeMirror 的 gutter 不单独设字号） */
+  font-size: 14px;
 }
 
 .cm-editor {

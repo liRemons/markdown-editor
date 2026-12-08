@@ -1,3 +1,9 @@
+/* ===== 断点 ===== */
+/* 窄屏阈值：JS（useContainerWidth → MOBILE_MAX_WIDTH）与 CSS（@media / @container）共用，
+   判定依据是「组件自身宽度」而不是视口宽度——宿主把编辑器塞进窄侧栏时视口可能很宽，
+   按视口判断会一直命中桌面样式 */
+@mobile-max-width: 768px;
+
 /* ===== CSS 自定义属性（主题变量） ===== */
 /* 浅色主题（默认） */
 :root,
@@ -29,6 +35,15 @@
   --remons-md-editor-color-cell-active: #91caff;
   --remons-md-editor-color-hint: #999;
   --remons-md-editor-color-label: #666;
+
+  /* 悬浮操作组（毛玻璃圆钮，材质取自 remons.cn 首页那组 circle）。
+     提白比例从 0.15 抬到 0.62：编辑区是深色代码，15% 的玻璃透出深底后
+     深色图标几乎看不见，0.62 仍保留 blur 透出的层次，但图标对比度够了 */
+  --remons-md-editor-fab-bg: rgba(255, 255, 255, 0.62);
+  --remons-md-editor-fab-border: rgba(255, 255, 255, 0.8);
+  --remons-md-editor-fab-border-hover: rgba(0, 0, 0, 0.08);
+  --remons-md-editor-fab-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
+  --remons-md-editor-fab-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.18);
 }
 
 /* ===== 深色主题 ===== */
@@ -60,4 +75,11 @@
   --remons-md-editor-color-cell-active: #58a6ff;
   --remons-md-editor-color-hint: #8b949e;
   --remons-md-editor-color-label: #8b949e;
+
+  /* 悬浮操作组：深色下同样的玻璃质感，只是提白比例降到 8%、描边压到 16% */
+  --remons-md-editor-fab-bg: rgba(255, 255, 255, 0.08);
+  --remons-md-editor-fab-border: rgba(255, 255, 255, 0.16);
+  --remons-md-editor-fab-border-hover: rgba(255, 255, 255, 0.3);
+  --remons-md-editor-fab-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --remons-md-editor-fab-shadow-hover: 0 4px 16px rgba(0, 0, 0, 0.48);
 }
