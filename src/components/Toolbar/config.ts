@@ -11,12 +11,14 @@ import {
   CodeOutlined,
   MinusOutlined,
   FontSizeOutlined,
-  CheckSquareOutlined
+  CheckSquareOutlined,
+  MenuUnfoldOutlined,
+  SignatureOutlined
 } from '@ant-design/icons';
 import IconComponent from '../Icon'
-import { FootnoteIcon } from './icons'
 import { insertAtCursor, insertAtLineStart, wrapSelection, uploadImage, isUploadConfigured, toggleTaskList, toggleHeading, toggleWrap, toggleLinePrefix } from './buttons'
 import { insertFootnote } from '../../utils/footnote'
+import { toggleParagraphIndentAtCursor } from '../../utils/paragraphIndent'
 
 function Quote() {
   return IconComponent('quote')
@@ -93,8 +95,10 @@ export function createToolbarConfig(options?: ToolbarConfigOptions): ToolbarButt
       },
     },
     { id: 'quote', label: '引用', icon: Quote, handler: (v) => insertAtLineStart(v, '> ') },
+    // 首行缩进：给当前段落第一行加/去 2 个空格（中文排版缩进 2 字符，渲染侧见 paragraphIndent）
+    { id: 'indent', label: '首行缩进', icon: MenuUnfoldOutlined, handler: (v) => toggleParagraphIndentAtCursor(v) },
     // 脚注：插入 [^n] 并在文末补定义；光标压在已有标注上时改为跳到定义
-    { id: 'footnote', label: '脚注', icon: FootnoteIcon, handler: (v) => insertFootnote(v) },
+    { id: 'footnote', label: '脚注', icon: SignatureOutlined, handler: (v) => insertFootnote(v) },
     {
       id: 'hr',
       label: '分割线',

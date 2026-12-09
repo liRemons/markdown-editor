@@ -99,6 +99,8 @@ const TOOLBAR_SCHEMAS: ComponentSchema[] = [
 const previewOptions = {
   showToc: true,
   incremental: true,
+  // 中文首行缩进：?paragraphIndent=1 打开（演示文档级开关；单段可用段末 {.md-indent} / {.md-no-indent}）
+  paragraphIndent: new URLSearchParams(window.location.search).has('paragraphIndent'),
   // 增量渲染时跳过插件挂载容器，避免 morphdom 覆盖 data-md-persist 节点
   excludedSelectors,
   customRenderers: [(md: Parameters<typeof registerAll>[0]) => md.use(registerAll)],

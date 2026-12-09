@@ -2,10 +2,12 @@ import { EditorView, keymap } from '@codemirror/view'
 import { defaultKeymap, indentWithTab } from '@codemirror/commands'
 import { markdown } from '@codemirror/lang-markdown'
 import { oneDark } from '@codemirror/theme-one-dark'
-import { Facet } from '@codemirror/state'
+import { Facet, Prec } from '@codemirror/state'
 import { containerWidgetPlugin, containerEditCallback } from './containerWidget'
 import type { OnEditContainer } from './containerWidget'
 import { uploadFileToServer, isUploadConfigured, indentMarkdownList, dedentMarkdownList } from '../Toolbar/buttons'
+import { toggleParagraphIndent, dedentParagraphIndent, insertParagraphBreak } from '../../utils/paragraphIndent'
+import { paragraphIndentGuide, paragraphIndentGuideTheme } from '../../utils/paragraphIndentGuide'
 import type { ImageUploadConfig } from '../../types'
 
 /**
@@ -86,14 +88,22 @@ export const getCodeMirrorExtensions = (opts?: GetCodeMirrorExtensionsOptions) =
   const extensions = [
     markdown(),
     oneDark,
-    // Tab/Shift-Tab 优先接管列表行：缩进 4 空格并重排子列表序号
-    keymap.of([
-      { key: 'Tab', run: indentMarkdownList },
-      { key: 'Shift-Tab', run: dedentMarkdownList },
-      ...defaultKeymap,
-      indentWithTab,
-    ]),
+    // 段落缩进 / 分段用的键位提到最高优先级：Tab 缩进、Shift-Tab 反缩进、Enter 分段。
+    // 列表行则继续交给 indentMarkdownList / dedentMarkdownList（4 空格缩进）
+    Prec.highest(
+      keymap.of([
+        { key: 'Tab', run: toggleParagraphIndent },
+        { key: 'Tab', run: indentMarkdownList },
+        { key: 'Shift-Tab', run: dedentParagraphIndent },
+        { key: 'Shift-Tab', run: dedentMarkdownList },
+        { key: 'Enter', run: insertParagraphBreak },
+      ]),
+    ),
+    keymap.of([...defaultKeymap, indentWithTab]),
     EditorView.lineWrapping,
+    // 行首 2 空格太窄，用淡底色标出「这一段有首行缩进」
+    paragraphIndentGuide,
+    paragraphIndentGuideTheme,
     pasteHandler,
     EditorView.baseTheme({
       '.cm-scroller': {
