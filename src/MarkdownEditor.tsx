@@ -27,6 +27,32 @@ export interface MarkdownEditorRef {
   getContent: () => string
 }
 
+/** 「分栏 / 沉浸式」选择的存储 key，固定内部维护，不对外暴露 */
+const PREVIEW_STORAGE_KEY = 'remons-md-editor:show-preview'
+
+/** 读上次的「分栏 / 沉浸式」选择；没记录、SSR、localStorage 不可用一律返回 null */
+function readPreviewStorage(): boolean | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = window.localStorage.getItem(PREVIEW_STORAGE_KEY)
+    if (raw === 'true') return true
+    if (raw === 'false') return false
+  } catch {
+    // 隐私模式 / 宿主禁用存储：当作没有记录
+  }
+  return null
+}
+
+/** 记住这次的「分栏 / 沉浸式」选择；写失败不影响功能，静默忽略 */
+function writePreviewStorage(value: boolean) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(PREVIEW_STORAGE_KEY, String(value))
+  } catch {
+    // 配额满 / 禁用存储：忽略
+  }
+}
+
 export interface MarkdownEditorProps {
   /** 初始内容（非受控） */
   defaultValue?: string
@@ -131,13 +157,20 @@ const MarkdownEditorInner = (
   const [rootRef, rootWidth] = useContainerWidth<HTMLDivElement>()
   const isMobile = rootWidth > 0 && rootWidth <= MOBILE_MAX_WIDTH
   const previewControlled = showPreview !== undefined
-  const [previewInternal, setPreviewInternal] = useState(defaultShowPreview)
+  /* 非受控时优先取本地存储里的上次选择（"记住我是分栏还是沉浸式"），
+     没有记录或存储不可用（隐私模式/SSR）才回落到 defaultShowPreview */
+  const [previewInternal, setPreviewInternal] = useState(
+    () => readPreviewStorage() ?? defaultShowPreview
+  )
   const previewVisibleRaw = previewControlled ? (showPreview as boolean) : previewInternal
   const previewVisible = previewVisibleRaw && !isMobile
 
   const handleToggleImmersive = useCallback(() => {
     const next = !previewVisibleRaw
-    if (!previewControlled) setPreviewInternal(next)
+    if (!previewControlled) {
+      setPreviewInternal(next)
+      writePreviewStorage(next)
+    }
     onShowPreviewChange?.(next)
   }, [previewVisibleRaw, previewControlled, onShowPreviewChange])
 

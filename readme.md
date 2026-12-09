@@ -29,8 +29,8 @@ export default function App() {
 | value | string | - | 受控模式下的内容（需配合 onChange 使用） |
 | defaultValue | string | '' | 非受控模式下的初始内容 |
 | onChange | (value: string) => void | - | 内容变更回调 |
-| showPreview | boolean | - | 预览面板显隐（受控）；不传则由内部维护，初始值取 `defaultShowPreview` |
-| defaultShowPreview | boolean | true | 非受控场景下预览面板的初始显隐 |
+| showPreview | boolean | - | 预览面板显隐（受控）；不传则由内部维护，初始值取上次的本地选择（没有记录时用 `defaultShowPreview`） |
+| defaultShowPreview | boolean | true | 非受控场景下预览面板的初始显隐（`localStorage` 里没有记录时才生效） |
 | onShowPreviewChange | (show: boolean) => void | - | 预览面板显隐变化（点击左下角沉浸式按钮时触发） |
 | themeMode | `'light' \| 'dark' \| 'system'` | - | 主题模式（受控）；不传则由内部 ThemeProvider 维护并持久化到 `localStorage['app-theme-mode']` |
 | onThemeModeChange | (mode: ThemeMode) => void | - | 主题模式变化（点击左下角主题按钮时触发） |
@@ -124,7 +124,8 @@ export type PreviewOptions = Omit<RenderMarkdownProps, 'content'>
 - 左下角「编辑 / 只读预览」切换按钮保留，作为窄屏下唯一的视图切换入口；「沉浸式（分栏显隐）」按钮在窄屏不渲染。
 - 工具栏保持单行横向滑动（不换行，避免占掉半屏竖向空间），按钮尺寸与桌面一致（32px），只把滚动条收细到 3px 作为可滑提示。
 - 只读预览的留白：桌面 `24px 40px 56px`、窄容器 `16px 16px 32px`。同时把 `remons-render-markdown` 根节点自带的 `10px 8px` padding 在预览态清零，否则会和容器留白叠加（设 16px 实际缩进 24px）。
-- 悬浮按钮尺寸沿用桌面 32px（不放大了，放大反而更挡正文），并改成**贴边收起**（对齐 remons.cn 的做法）：整列 32px 圆钮贴着面板左边缘；收起时其余按钮整颗移出边缘、完全藏起来，只留底部的开关箭头露出 18px（`translateX(-14px)`，其余 `translateX(-32px)`，由容器的 `overflow: hidden` 裁掉）；鼠标掠过或点箭头，整列向右滑出（0.3s），箭头由 `›` 翻成 `‹`，再点收起。按钮之间的缝隙也算交互区，鼠标穿过时不会来回弹。
+- 悬浮按钮尺寸沿用桌面 32px（不放大了，放大反而更挡正文），并改成**贴边收起**（对齐 remons.cn 的做法）：整列 32px 圆钮贴着面板左边缘；收起时其余按钮整颗移出边缘、完全藏起来，只留底部的开关箭头露出 18px（`translateX(-14px)`，其余 `translateX(-32px)`，由容器的 `overflow: hidden` 裁掉）；**默认展开**，展开/收起只由点击驱动（桌面鼠标掠过不再展开），点箭头整列向右滑出（0.45s），箭头 `›` / `‹` 翻转，再点收起。按钮之间的缝隙也算交互区。所有按钮点击后都会主动 `blur()`，避免触屏上焦点留在按钮上。
+- 非受控（不传 `showPreview`）时，「分栏 / 沉浸式」的选择会写进 `localStorage['remons-md-editor:show-preview']`，下次打开沿用上次选择；受控时完全不读不写，由宿主决定。窄容器强制单栏不会覆盖这个记录，宽度恢复后自动回到上次的布局。
 - 编辑器正文与行号统一 14px，且是显式写死的：不写会跟着祖先漂移（双栏继承 antd `Splitter` 的 14px，单栏/窄屏继承根节点 16px）。
 - 窄屏工具栏不挂 `Tooltip`（触屏点按会误弹气泡挡住输入区），桌面保持悬停提示。可用 `Toolbar` 的 `tooltip` 属性控制，编辑器内部按容器宽度传入。
 - 全屏与演示容器改用 `100dvh`，跟随移动端地址栏收放。

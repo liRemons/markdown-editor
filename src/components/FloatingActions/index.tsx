@@ -100,11 +100,9 @@ export default function FloatingActions({
   onToggleImmersive,
   onToggleMode,
 }: FloatingActionsProps) {
-  // 触屏没有 hover：靠点露出的那条边展开、点箭头收起；桌面 hover 也展开
-  const [open, setOpen] = useState(false)
-  /* 刚点「收起」时鼠标还压在按钮上，CSS :hover 会立刻把整列又拉开、箭头也不翻回来。
-     这里锁一下 hover，等指针离开容器再解锁 */
-  const [hoverLocked, setHoverLocked] = useState(false)
+  /* 展开/收起只由点击驱动（桌面也不再跟随 hover），并且默认展开。
+     收起后靠点击露出的那条边再展开 */
+  const [open, setOpen] = useState(true)
 
   if (!showTheme && !showImmersive && !showMode && !extra) return null
 
@@ -114,19 +112,16 @@ export default function FloatingActions({
     : '退出沉浸式编辑（显示预览）'
   const modeTitle = mode === 'edit' ? '切换到只读预览' : '切换到可视化编辑'
 
-  /** 点完动作顺手收起：不然窄屏上整列按钮一直盖着正文 */
-  const run = (action?: () => void) => () => {
+  /* 动作按钮：先 blur 再执行。
+     移动端点完按钮不会自动失焦，焦点一直留在那颗按钮上（要再点别处才掉），
+     表现为按钮一直是焦点态、也会吃掉紧随其后的键盘/输入行为 */
+  const run = (action?: () => void) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.currentTarget.blur()
     action?.()
-    /* 动作先执行，收起延后一点：立刻 setOpen(false) 会让整列在点击的同一帧开始往外跑，
-       看着像「点一下就没了」；留 160ms 让按压反馈先落地，再跑 0.45s 的收起动画 */
-    window.setTimeout(() => setOpen(false), 160)
   }
 
   return (
-    <div
-      className={`md-floating-actions${open ? ' is-open' : ''}${hoverLocked ? ' is-hover-locked' : ''}`}
-      onPointerLeave={() => setHoverLocked(false)}
-    >
+    <div className={`md-floating-actions${open ? ' is-open' : ''}`}>
       {/* 整列一起平移：收起塞进左边缘，只露出右边一条 */}
       <div className="md-floating-rail">
         <div className="md-floating-list">
@@ -178,10 +173,9 @@ export default function FloatingActions({
           aria-label={open ? '收起快捷操作' : '展开快捷操作'}
           title={open ? '收起快捷操作' : '展开快捷操作'}
           onClick={(e) => {
-            setOpen((v) => !v)
-            // 收起后立刻取消按钮焦点，不然焦点环/悬停态会让箭头晚一步才翻回去
-            setHoverLocked(open)
+            // 先失焦再切换：移动端不 blur 的话焦点会一直留在这颗按钮上
             e.currentTarget.blur()
+            setOpen((v) => !v)
           }}
         >
           <ChevronIcon />

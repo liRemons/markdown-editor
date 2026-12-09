@@ -82,18 +82,8 @@
   opacity: 1;
 }
 
-/* 桌面有 hover：掠过露出的那条边就展开，移开自动收回。
-   展开是向右平移，光标留在按钮上不会抖 */
-@media (hover: hover) and (pointer: fine) {
-  .md-floating-actions:hover .md-floating-list,
-  .md-floating-actions:hover .md-floating-tab {
-    transform: translateX(@fab-inset);
-  }
-
-  .md-floating-actions:hover .md-floating-list {
-    opacity: 1;
-  }
-}
+/* 展开/收起只认点击（.is-open），桌面也不跟随 hover：
+   hover 自动展开在滚轮/网格布局里容易被误触，而且和「点击固定展开」互相打架 */
 
 /* 开关箭头跟着「点击后会往哪走」转：收起时朝右（点它整列往右展开），展开后翻成朝左（点它缩回边缘）。
    翻转时长跟整列滑动对齐（0.32s 起、略有先后），0.18s 那种瞬翻看着像闪一下 */
@@ -102,24 +92,8 @@
   transition: transform 0.32s cubic-bezier(0.32, 0.72, 0.35, 1);
 }
 
-.md-floating-actions.is-open .md-floating-tab svg,
-.md-floating-actions:hover .md-floating-tab svg {
+.md-floating-actions.is-open .md-floating-tab svg {
   transform: rotate(180deg);
-}
-
-/* 刚点了「收起」但指针还压在按钮上：压住 :hover，让整列和箭头立刻回到收起态，
-   指针离开容器后（JS 解除 is-hover-locked）hover 再重新生效 */
-.md-floating-actions.is-hover-locked:hover .md-floating-list {
-  transform: translateX(-@fab-size);
-  opacity: 0;
-}
-
-.md-floating-actions.is-hover-locked:hover .md-floating-tab {
-  transform: translateX(-@fab-tuck);
-}
-
-.md-floating-actions.is-hover-locked:hover .md-floating-tab svg {
-  transform: rotate(0deg);
 }
 
 /* 悬浮图标按钮：颜色取自主题变量，深浅切换时同步生效 */
